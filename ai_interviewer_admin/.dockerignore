@@ -1,0 +1,15 @@
+.git
+target
+.env
+.env.*
+**/.env
+**/.env.*
+**/*.pem
+**/*.key
+**/*.p12
+**/*.jks
+**/*.db
+**/*.sqlite
+**/*.sqlite3
+**/*.bak
+**/*.log

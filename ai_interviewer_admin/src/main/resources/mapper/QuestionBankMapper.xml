@@ -1,0 +1,389 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper
+        PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN"
+        "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.aiinterviewer.admin.questionbank.mapper.QuestionMapper">
+
+    <resultMap id="QuestionBankItemMap" type="com.aiinterviewer.admin.questionbank.entity.QuestionBankItem">
+        <id property="id" column="id"/>
+        <result property="questionCode" column="question_code"/>
+        <result property="questionText" column="question_text"/>
+        <result property="answerReference" column="answer_reference"/>
+        <result property="questionType" column="question_type"/>
+        <result property="difficulty" column="difficulty"/>
+        <result property="skillArea" column="skill_area"/>
+        <result property="jobId" column="job_id"/>
+        <result property="status" column="status"/>
+        <result property="vectorSyncStatus" column="vector_sync_status"/>
+        <result property="vectorSyncError" column="vector_sync_error"/>
+        <result property="sourceType" column="source_type"/>
+        <result property="sourceBatchId" column="source_batch_id"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="updatedBy" column="updated_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="deletedAt" column="deleted_at"/>
+    </resultMap>
+
+    <resultMap id="QuestionTagMap" type="com.aiinterviewer.admin.questionbank.entity.QuestionTag">
+        <id property="id" column="id"/>
+        <result property="tagCode" column="tag_code"/>
+        <result property="tagName" column="tag_name"/>
+        <result property="tagType" column="tag_type"/>
+        <result property="color" column="color"/>
+        <result property="description" column="description"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="deletedAt" column="deleted_at"/>
+    </resultMap>
+
+    <resultMap id="QuestionTagNameRowMap" type="com.aiinterviewer.admin.questionbank.QuestionService$QuestionTagNameRow">
+        <result property="questionId" column="question_id"/>
+        <result property="tagName" column="tag_name"/>
+    </resultMap>
+
+    <resultMap id="QuestionMediaMap" type="com.aiinterviewer.admin.questionbank.entity.QuestionMedia">
+        <id property="id" column="id"/>
+        <result property="questionId" column="question_id"/>
+        <result property="mediaType" column="media_type"/>
+        <result property="mediaUrl" column="media_url"/>
+        <result property="caption" column="caption"/>
+        <result property="altText" column="alt_text"/>
+        <result property="sortOrder" column="sort_order"/>
+        <result property="createdBy" column="created_by"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="deletedAt" column="deleted_at"/>
+    </resultMap>
+
+    <resultMap id="QuestionImportBatchMap" type="com.aiinterviewer.admin.questionbank.entity.QuestionImportBatch">
+        <id property="id" column="id"/>
+        <result property="batchNo" column="batch_no"/>
+        <result property="fileName" column="file_name"/>
+        <result property="fileUrl" column="file_url"/>
+        <result property="status" column="status"/>
+        <result property="totalCount" column="total_count"/>
+        <result property="successCount" column="success_count"/>
+        <result property="failedCount" column="failed_count"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="importedBy" column="imported_by"/>
+        <result property="startedAt" column="started_at"/>
+        <result property="finishedAt" column="finished_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+        <result property="deletedAt" column="deleted_at"/>
+    </resultMap>
+
+    <resultMap id="QuestionVectorSyncRecordMap" type="com.aiinterviewer.admin.questionbank.entity.QuestionVectorSyncRecord">
+        <id property="id" column="id"/>
+        <result property="questionId" column="question_id"/>
+        <result property="syncStatus" column="sync_status"/>
+        <result property="vectorStoreId" column="vector_store_id"/>
+        <result property="errorMessage" column="error_message"/>
+        <result property="retryCount" column="retry_count"/>
+        <result property="lastSyncedAt" column="last_synced_at"/>
+        <result property="createdAt" column="created_at"/>
+        <result property="updatedAt" column="updated_at"/>
+    </resultMap>
+
+    <sql id="QuestionColumns">
+        id, question_code, question_text, answer_reference, question_type, difficulty,
+        skill_area, job_id, status, vector_sync_status, vector_sync_error, source_type,
+        source_batch_id, created_by, updated_by,
+        created_at::timestamp AS created_at,
+        updated_at::timestamp AS updated_at,
+        deleted_at::timestamp AS deleted_at
+    </sql>
+
+    <sql id="QuestionFilter">
+        FROM t_question_bank q
+        WHERE q.deleted_at IS NULL
+        <if test="query.questionType != null and query.questionType != ''">
+            AND q.question_type = #{query.questionType}
+        </if>
+        <if test="query.difficulty != null and query.difficulty != ''">
+            AND q.difficulty = #{query.difficulty}
+        </if>
+        <if test="query.status != null">
+            AND q.status = #{query.status}
+        </if>
+        <if test="query.jobId != null">
+            AND q.job_id = #{query.jobId}
+        </if>
+        <if test="query.keyword != null and query.keyword != ''">
+            AND (
+                q.question_text ILIKE CONCAT('%', #{query.keyword}, '%')
+                OR q.answer_reference ILIKE CONCAT('%', #{query.keyword}, '%')
+                OR q.skill_area ILIKE CONCAT('%', #{query.keyword}, '%')
+            )
+        </if>
+        <if test="query.tag != null and query.tag != ''">
+            AND EXISTS (
+                SELECT 1
+                FROM t_question_tag_relation qtr
+                INNER JOIN t_question_tag qt ON qt.id = qtr.tag_id
+                WHERE qtr.question_id = q.id
+                  AND qt.deleted_at IS NULL
+                  AND lower(qt.tag_name) = lower(#{query.tag})
+            )
+        </if>
+    </sql>
+
+    <select id="countQuestions" resultType="long">
+        SELECT COUNT(*)
+        <include refid="QuestionFilter"/>
+    </select>
+
+    <select id="selectQuestions" resultMap="QuestionBankItemMap">
+        SELECT
+        <include refid="QuestionColumns"/>
+        <include refid="QuestionFilter"/>
+        ORDER BY q.created_at DESC, q.id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="selectQuestionById" resultMap="QuestionBankItemMap">
+        SELECT
+        <include refid="QuestionColumns"/>
+        FROM t_question_bank
+        WHERE id = #{questionId}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="countExistingQuestion" resultType="int">
+        SELECT COUNT(*)
+        FROM t_question_bank
+        WHERE id = #{questionId}
+          AND deleted_at IS NULL
+    </select>
+
+    <insert id="insertQuestion" useGeneratedKeys="true" keyProperty="item.id">
+        INSERT INTO t_question_bank
+            (question_code, question_text, answer_reference, question_type, difficulty,
+             skill_area, job_id, status, vector_sync_status, source_type, created_by,
+             source_batch_id, created_at, updated_at)
+        VALUES
+            (#{item.questionCode}, #{item.questionText}, #{item.answerReference}, #{item.questionType},
+             #{item.difficulty}, #{item.skillArea}, #{item.jobId}, #{item.status},
+             #{item.vectorSyncStatus}, #{item.sourceType}, #{item.createdBy},
+             #{item.sourceBatchId}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    </insert>
+
+    <update id="updateQuestion">
+        UPDATE t_question_bank
+        <set>
+            <if test="updateAnswerReference">
+                answer_reference = #{item.answerReference},
+            </if>
+            <if test="updateDifficulty">
+                difficulty = #{item.difficulty},
+            </if>
+            <if test="updateStatus">
+                status = #{item.status},
+            </if>
+            updated_by = #{item.updatedBy},
+            updated_at = CURRENT_TIMESTAMP,
+            vector_sync_status = #{item.vectorSyncStatus},
+            vector_sync_error = NULL
+        </set>
+        WHERE id = #{item.id}
+          AND deleted_at IS NULL
+    </update>
+
+    <update id="softDeleteQuestion">
+        UPDATE t_question_bank
+        SET deleted_at = CURRENT_TIMESTAMP,
+            vector_sync_status = 'DELETE_PENDING',
+            vector_sync_error = NULL,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{questionId}
+          AND deleted_at IS NULL
+    </update>
+
+    <select id="selectTagByName" resultMap="QuestionTagMap">
+        SELECT id, tag_code, tag_name, tag_type, color, description,
+               created_at::timestamp AS created_at,
+               updated_at::timestamp AS updated_at,
+               deleted_at::timestamp AS deleted_at
+        FROM t_question_tag
+        WHERE lower(tag_name) = lower(#{tagName})
+          AND deleted_at IS NULL
+        ORDER BY id ASC
+        LIMIT 1
+    </select>
+
+    <insert id="insertTag" useGeneratedKeys="true" keyProperty="tag.id">
+        INSERT INTO t_question_tag
+            (tag_code, tag_name, tag_type, color, description, created_at, updated_at)
+        VALUES
+            (#{tag.tagCode}, #{tag.tagName}, #{tag.tagType}, #{tag.color}, #{tag.description},
+             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    </insert>
+
+    <delete id="deleteQuestionTags">
+        DELETE FROM t_question_tag_relation
+        WHERE question_id = #{questionId}
+    </delete>
+
+    <insert id="insertQuestionTag">
+        INSERT INTO t_question_tag_relation (question_id, tag_id, created_at)
+        VALUES (#{questionId}, #{tagId}, CURRENT_TIMESTAMP)
+        ON CONFLICT (question_id, tag_id) DO NOTHING
+    </insert>
+
+    <select id="selectTagNamesByQuestionIds" resultMap="QuestionTagNameRowMap">
+        SELECT qtr.question_id, qt.tag_name
+        FROM t_question_tag_relation qtr
+        INNER JOIN t_question_tag qt ON qt.id = qtr.tag_id
+        WHERE qt.deleted_at IS NULL
+          AND qtr.question_id IN
+          <foreach collection="questionIds" item="questionId" open="(" separator="," close=")">
+              #{questionId}
+        </foreach>
+        ORDER BY qtr.question_id ASC, qtr.id ASC
+    </select>
+
+    <select id="selectMediaByQuestionIds" resultMap="QuestionMediaMap">
+        SELECT id, question_id, media_type, media_url, caption, alt_text, sort_order, created_by,
+               created_at::timestamp AS created_at,
+               updated_at::timestamp AS updated_at,
+               deleted_at::timestamp AS deleted_at
+        FROM t_question_media
+        WHERE deleted_at IS NULL
+          AND question_id IN
+          <foreach collection="questionIds" item="questionId" open="(" separator="," close=")">
+              #{questionId}
+          </foreach>
+        ORDER BY question_id ASC, sort_order ASC, id ASC
+    </select>
+
+    <update id="deleteQuestionMedia">
+        UPDATE t_question_media
+        SET deleted_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE question_id = #{questionId}
+          AND deleted_at IS NULL
+    </update>
+
+    <insert id="insertQuestionMedia" useGeneratedKeys="true" keyProperty="media.id">
+        INSERT INTO t_question_media
+            (question_id, media_type, media_url, caption, alt_text, sort_order, created_by, created_at, updated_at)
+        VALUES
+            (#{media.questionId}, #{media.mediaType}, #{media.mediaUrl}, #{media.caption}, #{media.altText},
+             #{media.sortOrder}, #{media.createdBy}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    </insert>
+
+    <insert id="insertImportBatch" useGeneratedKeys="true" keyProperty="batch.id">
+        INSERT INTO t_question_import_batch
+            (batch_no, file_name, file_url, status, total_count, success_count, failed_count,
+             error_message, imported_by, started_at, created_at, updated_at)
+        VALUES
+            (#{batch.batchNo}, #{batch.fileName}, #{batch.fileUrl}, #{batch.status},
+             #{batch.totalCount}, #{batch.successCount}, #{batch.failedCount}, #{batch.errorMessage},
+             #{batch.importedBy}, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+    </insert>
+
+    <update id="finishImportBatch">
+        UPDATE t_question_import_batch
+        SET status = #{status},
+            total_count = #{totalCount},
+            success_count = #{successCount},
+            failed_count = #{failedCount},
+            error_message = #{errorMessage},
+            finished_at = CURRENT_TIMESTAMP,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{batchId}
+          AND deleted_at IS NULL
+    </update>
+
+    <select id="selectImportBatchById" resultMap="QuestionImportBatchMap">
+        SELECT id, batch_no, file_name, file_url, status, total_count, success_count,
+               failed_count, error_message, imported_by,
+               started_at::timestamp AS started_at,
+               finished_at::timestamp AS finished_at,
+               created_at::timestamp AS created_at,
+               updated_at::timestamp AS updated_at,
+               deleted_at::timestamp AS deleted_at
+        FROM t_question_import_batch
+        WHERE id = #{batchId}
+          AND deleted_at IS NULL
+    </select>
+
+    <select id="countImportBatches" resultType="long">
+        SELECT COUNT(*)
+        FROM t_question_import_batch
+        WHERE deleted_at IS NULL
+    </select>
+
+    <select id="selectImportBatches" resultMap="QuestionImportBatchMap">
+        SELECT id, batch_no, file_name, file_url, status, total_count, success_count,
+               failed_count, error_message, imported_by,
+               started_at::timestamp AS started_at,
+               finished_at::timestamp AS finished_at,
+               created_at::timestamp AS created_at,
+               updated_at::timestamp AS updated_at,
+               deleted_at::timestamp AS deleted_at
+        FROM t_question_import_batch
+        WHERE deleted_at IS NULL
+        ORDER BY created_at DESC, id DESC
+        LIMIT #{limit} OFFSET #{offset}
+    </select>
+
+    <select id="selectQuestionsEligibleForVectorSync" resultMap="QuestionBankItemMap">
+        SELECT
+        <include refid="QuestionColumns"/>
+        FROM t_question_bank
+        WHERE deleted_at IS NULL
+          AND status = 1
+          AND vector_sync_status IN ('PENDING', 'FAILED')
+        ORDER BY id ASC
+    </select>
+
+    <select id="selectQuestionsEligibleForVectorDelete" resultMap="QuestionBankItemMap">
+        SELECT
+        <include refid="QuestionColumns"/>
+        FROM t_question_bank
+        WHERE vector_sync_status = 'DELETE_PENDING'
+        ORDER BY id ASC
+    </select>
+
+    <update id="updateQuestionVectorSyncStatus">
+        UPDATE t_question_bank
+        SET vector_sync_status = #{syncStatus},
+            vector_sync_error = #{errorMessage},
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = #{questionId}
+          AND deleted_at IS NULL
+    </update>
+
+    <insert id="upsertQuestionVectorSyncRecord" useGeneratedKeys="true" keyProperty="record.id">
+        INSERT INTO t_question_vector_sync_record
+            (question_id, sync_status, vector_store_id, error_message,
+             total_count, success_count, failed_count, retry_count,
+             last_synced_at, created_at, updated_at)
+        VALUES
+            (#{record.questionId}, #{record.syncStatus}, #{record.vectorStoreId}, #{record.errorMessage},
+             #{record.totalCount}, #{record.successCount}, #{record.failedCount},
+             CASE WHEN #{record.syncStatus} = 'FAILED' THEN 1 ELSE 0 END,
+             CASE WHEN #{record.syncStatus} = 'SYNCED' THEN CURRENT_TIMESTAMP ELSE NULL END,
+             CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)
+        ON CONFLICT (question_id) DO UPDATE
+        SET sync_status = EXCLUDED.sync_status,
+            vector_store_id = EXCLUDED.vector_store_id,
+            error_message = EXCLUDED.error_message,
+            total_count = EXCLUDED.total_count,
+            success_count = EXCLUDED.success_count,
+            failed_count = EXCLUDED.failed_count,
+            retry_count = CASE
+                WHEN EXCLUDED.sync_status = 'FAILED'
+                    THEN t_question_vector_sync_record.retry_count + 1
+                ELSE 0
+            END,
+            last_synced_at = CASE
+                WHEN EXCLUDED.sync_status = 'SYNCED'
+                    THEN CURRENT_TIMESTAMP
+                ELSE t_question_vector_sync_record.last_synced_at
+            END,
+            updated_at = CURRENT_TIMESTAMP
+    </insert>
+</mapper>
