@@ -62,3 +62,7 @@ docker compose -f ai_interview_backend/docker-compose.yml up -d --force-recreate
 向量检索还需要 `AI_EMBEDDING_API_KEY`、`AI_EMBEDDING_BASE_URL`、`AI_EMBEDDING_MODEL` 和对应维度。新实例从空题库开始，可通过后台新建题目，再按所用模型同步向量。
 
 只想浏览页面时，可以运行[演示预览](tests/docs/tooling-guide.md#页面演示)，使用离线样例 API。查看[架构与数据流](docs/ARCHITECTURE.md)、[发布范围](docs/RELEASE-REVIEW.md)和[测试命令](tests/docs/tooling-guide.md)。
+
+## 许可证
+
+本项目采用 [MIT 许可证](LICENSE)。
